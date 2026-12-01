@@ -372,6 +372,34 @@
 //     top-aligned, at every width. Figures use tabular numerals. The marginal
 //     rate moves to its own line under "per company, per month".
 //
+// 2026-12-01. INDUSTRY AND TRIAL (Frank: "Option A - remove other";
+// "A: add 'Which trial?'").
+//
+// 50. "OTHER" IS GONE FROM THE INDUSTRY LIST. It was typed here after the
+//     server's list, and the product has no "Other" sector: a free-trial
+//     request carrying it could never be approved (the trial is matched to
+//     the request and approval refuses rather than land a prospect on
+//     another industry's portfolio). 3 of 25 production requests chose
+//     it; each was declined and asked to resubmit. The server now refuses
+//     any industry outside its list too (svc_registration_api,
+//     invalid_industry), so an old cached copy of this page cannot bring it
+//     back. FALLBACK_SECTORS gains the two sectors added 2026-10-02
+//     ("Public Sector / Federal", "Media & Entertainment") - it had eight
+//     of the ten.
+//
+// 51. "FREE TRIAL" - WHICH TRIAL. Only some industries have a trial (on
+//     2026-12-01: Financial Services and Healthcare), and this form never
+//     asked which one, so 19 of 19 trial requests named none and a trial
+//     request from any other industry was unapprovable. Choosing "Free
+//     trial" now shows a required "Free trial" select listing the trials
+//     that EXIST, from GET /api/trials (dal.demo_trials - the same list the
+//     server checks and approval uses). The prospect's industry stays
+//     their own: an insurer may trial Financial Services. If the
+//     prospect's industry has a trial it is pre-selected. Posted as
+//     `trial` (the key); the server refuses a missing or non-existent one
+//     (invalid_trial). FALLBACK_TRIALS keeps the select usable if the
+//     trial list cannot be fetched; the server still has the last word.
+//
 // ENV (Vercel project settings):
 //   VITE_SIGNAL_API_BASE      default https://signal.hatfield.ai
 //   VITE_TURNSTILE_SITE_KEY   Cloudflare Turnstile site key. Unset =>
@@ -668,6 +696,23 @@ const FALLBACK_SECTORS = [
   "Energy & Utilities",
   "Manufacturing",
   "Transportation & Logistics",
+  // Item 50: the two sectors added on the server 2026-10-02.
+  "Public Sector / Federal",
+  "Media & Entertainment",
+];
+
+/**
+ * The free trials that exist, hardcoded ONLY as a fallback for when
+ * GET /api/trials cannot be reached (item 51). Same shape the endpoint
+ * serves: `key` is posted as `trial`, `label` is shown. The server checks
+ * the posted key against the trials that exist, so a stale entry here is
+ * refused with a clear message rather than accepted silently.
+ */
+type Trial = { key: string; label: string };
+
+const FALLBACK_TRIALS: Trial[] = [
+  { key: "financial_services", label: "Financial Services (Banking)" },
+  { key: "healthcare", label: "Healthcare" },
 ];
 
 type ApiResult = {
@@ -710,6 +755,11 @@ const Signal = () => {
   const [result, setResult] = useState<ApiResult | null>(null);
   const [invalid, setInvalid] = useState<string[]>([]);
   const [sectors, setSectors] = useState<string[]>(FALLBACK_SECTORS);
+  // Item 51: the trials on offer, the trial chosen, and the industry
+  // chosen (held so a matching trial can be pre-selected).
+  const [trials, setTrials] = useState<Trial[]>(FALLBACK_TRIALS);
+  const [selectedTrial, setSelectedTrial] = useState("");
+  const [industry, setIndustry] = useState("");
   const turnstileRef = useRef<HTMLDivElement | null>(null);
 
   // Load the Turnstile script once, and only when a site key exists.
@@ -750,6 +800,39 @@ const Signal = () => {
     };
   }, []);
 
+  // Item 51: the trials that exist, from the product. Same pattern as the
+  // sector list: failure is silent because FALLBACK_TRIALS is rendered.
+  useEffect(() => {
+    let cancelled = false;
+    fetch(`${API_BASE}/api/trials`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        const rows = data?.trials;
+        if (cancelled || !Array.isArray(rows) || !rows.length) return;
+        const list: Trial[] = rows
+          .map((t: { key?: string; label?: string }) => ({
+            key: (t?.key ?? "").trim(),
+            label: (t?.label ?? "").trim(),
+          }))
+          .filter((t: Trial) => t.key && t.label);
+        if (list.length) setTrials(list);
+      })
+      .catch(() => {
+        /* keep FALLBACK_TRIALS */
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // Item 51: pre-select the trial for the prospect's own industry when
+  // one exists and nothing is chosen yet. Never overrides a choice.
+  useEffect(() => {
+    if (subscription !== "demo" || selectedTrial) return;
+    const match = trials.find((t) => t.label === industry);
+    if (match) setSelectedTrial(match.key);
+  }, [subscription, industry, trials, selectedTrial]);
+
   // Item 46: honour #calculator / #request / #sample on arrival. React draws
   // the page after the browser's own hash jump, so retry briefly until the
   // target exists, then scroll to it once.
@@ -772,6 +855,8 @@ const Signal = () => {
     setBillingError(false);
     setSelectedBilling("");
     if (value !== "paid") setCompaniesText("");
+    // Item 51: a trial choice belongs to a trial request only.
+    if (value !== "demo") setSelectedTrial("");
   };
 
   /**
@@ -823,6 +908,12 @@ const Signal = () => {
       missing.push("Companies to monitor");
     }
 
+    // Item 51: a free trial needs a trial. The label matches the field
+    // name the server returns in `fields` ("Free trial").
+    if (subscription === "demo" && !selectedTrial) {
+      missing.push("Free trial");
+    }
+
     // A billing preference is required only for a paid subscription.
     const needsBilling = PRICED_TIERS.includes(selectedTier);
     if (needsBilling && !selectedBilling) {
@@ -868,6 +959,8 @@ const Signal = () => {
           // Item 29: the requested company count, 0 for the trial. The
           // server must read this before the page is published.
           companies: subscription === "paid" ? companies : 0,
+          // Item 51: the trial key, for a free trial only.
+          trial: subscription === "demo" ? selectedTrial : "",
           interval: needsBilling ? selectedBilling : "",
           message: val("notes"),
           // Honeypot. Hidden from people; bots fill everything.
@@ -906,6 +999,10 @@ const Signal = () => {
     (invalid.includes(label) ? "border-[#B23B3B]" : "border-[#E2E7EF]");
 
   const billingDisabled = subscription !== "paid";
+
+  /** Item 51: the chosen trial's label, for the "You selected" line. */
+  const selectedTrialLabel =
+    trials.find((t) => t.key === selectedTrial)?.label ?? "";
 
   const billingPlaceholder =
     subscription === "demo"
@@ -1969,17 +2066,19 @@ const Signal = () => {
                       Industry *
                     </label>
 
+                    {/* Item 50: no "Other" - the server's sectors only. */}
                     <select
                       id="industry"
                       name="industry"
                       required
+                      value={industry}
+                      onChange={(e) => setIndustry(e.target.value)}
                       className={fieldStyle("Industry")}
                     >
                       <option value="">Select</option>
                       {sectors.map((s) => (
                         <option key={s}>{s}</option>
                       ))}
-                      <option>Other</option>
                     </select>
                   </div>
 
@@ -2005,6 +2104,40 @@ const Signal = () => {
                       <option value="paid">Paid subscription</option>
                     </select>
                   </div>
+
+                  {/* FREE TRIAL (item 51): which trial, for a free trial
+                      only. Lists the trials that exist (GET /api/trials). */}
+                  {subscription === "demo" && (
+                    <div className="flex flex-col gap-[6px]">
+                      <label
+                        htmlFor="trial"
+                        className="text-[12px] font-medium text-[#667085]"
+                      >
+                        Free trial *
+                      </label>
+
+                      <select
+                        id="trial"
+                        name="trial"
+                        required
+                        value={selectedTrial}
+                        onChange={(e) => setSelectedTrial(e.target.value)}
+                        className={fieldStyle("Free trial")}
+                      >
+                        <option value="">Select</option>
+                        {trials.map((t) => (
+                          <option key={t.key} value={t.key}>
+                            {t.label}
+                          </option>
+                        ))}
+                      </select>
+
+                      <span className="text-[11px] text-[#98A2B3]">
+                        Pre-selected companies in this industry, read-only.
+                        It can differ from your own.
+                      </span>
+                    </div>
+                  )}
 
                   {/* COMPANIES TO MONITOR (item 29) */}
                   <div className="flex flex-col gap-[6px]">
@@ -2182,7 +2315,12 @@ const Signal = () => {
                       <>
                         {" "}
                         You selected the{" "}
-                        <strong className="text-[#101828]">free trial</strong>.
+                        <strong className="text-[#101828]">
+                          {selectedTrialLabel
+                            ? `${selectedTrialLabel} free trial`
+                            : "free trial"}
+                        </strong>
+                        .
                       </>
                     )}
                     {selectedTier && selectedTier !== "demo" && (
