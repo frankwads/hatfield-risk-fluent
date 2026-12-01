@@ -400,6 +400,20 @@
 //     (invalid_trial). FALLBACK_TRIALS keeps the select usable if the
 //     trial list cannot be fetched; the server still has the last word.
 //
+// 52. ONE LIST, NOT TWO (Frank, 2026-12-01: "keep one list and show 2 avail
+//     options and other 8 greyed out"). Supersedes item 51's separate "Free
+//     trial" select, which read as the industry question asked twice. When
+//     the subscription is "Free trial", the Industry list itself offers only
+//     the industries that have a trial; the others stay listed but disabled
+//     and marked "(no trial yet)", and a note under the field names the
+//     trials on offer and the route for everyone else (paid subscription or
+//     contact@hatfield.ai). The trial is the chosen industry's - no second
+//     question - and is still posted as `trial` (the key) because the server
+//     requires it. If an industry without a trial was picked before "Free
+//     trial", it is cleared and the note says why. Accepted cost: a trial
+//     prospect from an industry with no trial cannot ask under their own
+//     industry.
+//
 // ENV (Vercel project settings):
 //   VITE_SIGNAL_API_BASE      default https://signal.hatfield.ai
 //   VITE_TURNSTILE_SITE_KEY   Cloudflare Turnstile site key. Unset =>
@@ -475,6 +489,12 @@ const ANCHOR_PORTFOLIOS = [25, 100];
 
 /** Annual prepaid = this many monthly payments (two months free). */
 const ANNUAL_MONTHS = 10;
+
+/** "A", "A and B", "A, B and C" (item 52: the trials on offer). */
+const listOf = (xs: string[]) =>
+  xs.length <= 1
+    ? xs.join("")
+    : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`;
 
 /** Whole-dollar formatting; no fractional dollars ever reach a price. */
 const usd = (n: number) => "$" + n.toLocaleString("en-US");
@@ -755,11 +775,20 @@ const Signal = () => {
   const [result, setResult] = useState<ApiResult | null>(null);
   const [invalid, setInvalid] = useState<string[]>([]);
   const [sectors, setSectors] = useState<string[]>(FALLBACK_SECTORS);
-  // Item 51: the trials on offer, the trial chosen, and the industry
-  // chosen (held so a matching trial can be pre-selected).
+  // Items 51/52: the trials on offer and the industry chosen. The trial is
+  // DERIVED from the industry (item 52) - there is no second question.
   const [trials, setTrials] = useState<Trial[]>(FALLBACK_TRIALS);
-  const [selectedTrial, setSelectedTrial] = useState("");
   const [industry, setIndustry] = useState("");
+  // Item 52: set when choosing "Free trial" cleared an industry that has
+  // no trial, so the note can say why the field emptied.
+  const [industryCleared, setIndustryCleared] = useState("");
+
+  /** Item 52: the trial key for an industry label, or "" if none. */
+  const trialKeyFor = (label: string) =>
+    trials.find((t) => t.label === label)?.key ?? "";
+
+  /** Item 52: the trial a free-trial request names - its industry's. */
+  const selectedTrial = subscription === "demo" ? trialKeyFor(industry) : "";
   const turnstileRef = useRef<HTMLDivElement | null>(null);
 
   // Load the Turnstile script once, and only when a site key exists.
@@ -825,13 +854,17 @@ const Signal = () => {
     };
   }, []);
 
-  // Item 51: pre-select the trial for the prospect's own industry when
-  // one exists and nothing is chosen yet. Never overrides a choice.
+  // Item 52: on a free trial, an industry without a trial cannot stay
+  // selected - it would be a greyed-out choice the form then refuses. Clear
+  // it and remember which, so the note can explain. Also re-runs when the
+  // trial list arrives from the server.
   useEffect(() => {
-    if (subscription !== "demo" || selectedTrial) return;
-    const match = trials.find((t) => t.label === industry);
-    if (match) setSelectedTrial(match.key);
-  }, [subscription, industry, trials, selectedTrial]);
+    if (subscription !== "demo" || !industry) return;
+    if (!trials.some((t) => t.label === industry)) {
+      setIndustryCleared(industry);
+      setIndustry("");
+    }
+  }, [subscription, industry, trials]);
 
   // Item 46: honour #calculator / #request / #sample on arrival. React draws
   // the page after the browser's own hash jump, so retry briefly until the
@@ -855,8 +888,8 @@ const Signal = () => {
     setBillingError(false);
     setSelectedBilling("");
     if (value !== "paid") setCompaniesText("");
-    // Item 51: a trial choice belongs to a trial request only.
-    if (value !== "demo") setSelectedTrial("");
+    // Item 52: the "industry cleared" note belongs to a trial request only.
+    if (value !== "demo") setIndustryCleared("");
   };
 
   /**
@@ -908,10 +941,11 @@ const Signal = () => {
       missing.push("Companies to monitor");
     }
 
-    // Item 51: a free trial needs a trial. The label matches the field
-    // name the server returns in `fields` ("Free trial").
-    if (subscription === "demo" && !selectedTrial) {
-      missing.push("Free trial");
+    // Item 52: a free trial needs an industry that has a trial. The list
+    // only allows those, so this guards an edge (e.g. the trial list changed
+    // under an open page). Reported against Industry, the field to fix.
+    if (subscription === "demo" && val("industry") && !selectedTrial) {
+      missing.push("Industry");
     }
 
     // A billing preference is required only for a paid subscription.
@@ -1573,839 +1607,3 @@ const Signal = () => {
                 includes unlimited users and all standard HatfieldIQ capabilities.
               </p>
             </div>
-
-            <p className="m-0 text-[12px] text-[#667085] leading-[1.6]">
-              <strong className="text-[#101828] font-semibold">
-                Annual billing includes two months free.
-              </strong>{" "}
-              Trial covers companies we pre-select, read-only, with no
-              on-demand financial or sanctions assessments. Out-of-portfolio
-              financial viability assessments are $35 each and sanctions
-              screenings are $35 each, introductory pricing. Private-company
-              reviews use financials you furnish and are visible only to your
-              organization. Financial-health methodologies vary by company type
-              and data availability. Every alert carries source evidence,
-              severity and an audit trail. AI supports the analysis and your
-              organization retains decision authority. Prices are exclusive of
-              taxes; any applicable sales or value-added tax is calculated at
-              checkout from your billing address.
-            </p>
-          </div>
-
-          {/* PRICING CALCULATOR (item 28) - same PRICE_BANDS as the table */}
-          <section
-            id="calculator"
-            className="scroll-mt-8 mt-10 bg-[#F6F8FB] rounded-2xl px-6 md:px-[38px] py-[30px]"
-          >
-            <div className="grid grid-cols-1 lg:grid-cols-[300px_minmax(0,1fr)] gap-8 lg:gap-14 items-start">
-              <div>
-                <p className={kicker}>Pricing calculator</p>
-
-                <h3 className="mt-3 mb-0 font-serif font-normal text-[22px] md:text-[24px] leading-[1.2] tracking-[-0.02em] text-[#0A1A33]">
-                  What would your portfolio cost?
-                </h3>
-
-                <label
-                  htmlFor="calc-companies"
-                  className="block mt-5 text-[12px] font-medium text-[#667085]"
-                >
-                  Companies to monitor
-                </label>
-
-                <input
-                  id="calc-companies"
-                  type="number"
-                  inputMode="numeric"
-                  min={1}
-                  step={1}
-                  value={calcText}
-                  onChange={(e) => setCalcText(e.target.value.replace(/\D/g, ""))}
-                  className="mt-[6px] text-[18px] font-semibold text-[#101828] bg-white border border-[#E2E7EF] rounded-lg px-3 py-[10px] w-full max-w-[200px] outline-none focus:border-[#2F6BFF]"
-                />
-
-                <p className="mt-3 mb-0 text-[12px] text-[#667085] leading-[1.6]">
-                  Whole companies, no minimum. Prices exclude tax.
-                </p>
-              </div>
-
-              {calcCompanies >= 1 ? (
-                <div>
-                  {/* Item 49: one grid, three shared rows (label / figure /
-                      note) via CSS subgrid, so the four figures always sit
-                      on the same line however many lines a label takes. */}
-                  <div className="grid grid-cols-2 md:grid-cols-4 gap-x-6 gap-y-1">
-                    {[
-                      {
-                        label: "Monthly",
-                        value: usd(calcMonthly),
-                        note: <>billed monthly</>,
-                        green: false,
-                      },
-                      {
-                        label: "Average cost per company",
-                        value: `$${calcBlended}`,
-                        note: (
-                          <>
-                            per company, per month
-                            {calcMarginal && (
-                              <span className="block">
-                                marginal rate {usd(calcMarginal.rate)} (
-                                {bandName(calcMarginal).toLowerCase()})
-                              </span>
-                            )}
-                          </>
-                        ),
-                        green: false,
-                      },
-                      {
-                        label: "Annual prepaid",
-                        value: usd(calcAnnual),
-                        note: <>{ANNUAL_MONTHS} &times; monthly, two months free</>,
-                        green: false,
-                      },
-                      {
-                        label: "You save",
-                        value: usd(calcSaving),
-                        note: <>a year against twelve monthly payments</>,
-                        green: true,
-                      },
-                    ].map((stat) => (
-                      <div
-                        key={stat.label}
-                        className="grid grid-rows-subgrid row-span-3 pb-4 md:pb-0"
-                      >
-                        <p className="m-0 self-end text-[11px] font-semibold tracking-[0.08em] text-[#667085] uppercase leading-[1.45]">
-                          {stat.label}
-                        </p>
-                        <p
-                          className={`m-0 text-[26px] font-semibold tracking-[-0.02em] tabular-nums leading-[1.2] ${
-                            stat.green ? "text-[#16803C]" : "text-[#0A1A33]"
-                          }`}
-                        >
-                          {stat.value}
-                        </p>
-                        <p className="m-0 self-start text-[11px] text-[#667085] leading-[1.45]">
-                          {stat.note}
-                        </p>
-                      </div>
-                    ))}
-                  </div>
-
-                  {/* Per-band breakdown: the progressive rule, made visible */}
-                  <div className="mt-6 border-t border-[#E2E7EF]">
-                    {breakdownFor(calcCompanies).map(({ band, companies: c, amount }) => (
-                      <div
-                        key={band.key}
-                        className="grid grid-cols-[minmax(0,1fr)_auto] sm:grid-cols-[110px_minmax(0,1fr)_auto] gap-x-4 py-[9px] border-b border-[#E2E7EF] text-[13px]"
-                      >
-                        <span className="font-semibold text-[#1B56A6]">
-                          {bandName(band)}
-                        </span>
-                        <span className="text-[#475467] col-span-2 sm:col-span-1 order-last sm:order-none">
-                          {c.toLocaleString("en-US")}{" "}
-                          {c === 1 ? "company" : "companies"} &times;{" "}
-                          {usd(band.rate)}
-                        </span>
-                        <span className="text-right text-[#0A1A33]">
-                          {usd(amount)}
-                        </span>
-                      </div>
-                    ))}
-                    <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 py-[9px] text-[13px] font-semibold text-[#0A1A33]">
-                      <span>Monthly subscription</span>
-                      <span className="text-right">{usd(calcMonthly)}</span>
-                    </div>
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      handleSubscriptionChange("paid");
-                      setCompaniesText(String(calcCompanies));
-                      window.setTimeout(() => {
-                        document
-                          .getElementById("request")
-                          ?.scrollIntoView({ behavior: "smooth", block: "start" });
-                      }, 50);
-                    }}
-                    className="mt-5 inline-block px-[18px] py-[11px] rounded-[7px] border-0 cursor-pointer text-[13px] font-semibold bg-[#2F6BFF] text-white hover:bg-[#245CE0] transition-colors"
-                  >
-                    Request access for {calcCompanies.toLocaleString("en-US")}{" "}
-                    {calcCompanies === 1 ? "company" : "companies"}
-                  </button>
-                </div>
-              ) : (
-                <p className="m-0 text-[13px] text-[#667085]">
-                  Enter the number of companies you want to monitor.
-                </p>
-              )}
-            </div>
-          </section>
-
-          {/* ONE COMPANY, EVERY ANGLE - tear sheet page 3 */}
-          <section className="border-t border-[#E2E7EF] pt-[46px] mt-[54px]">
-            <p className={kicker}>One company. Every angle that matters.</p>
-
-            <h2 className="mt-4 mb-0 font-serif text-[28px] md:text-[34px] font-semibold leading-[1.15] tracking-[-0.025em] text-[#0A1A33] max-w-[30ch]">
-              The company is the story. <ProductName product="IQ" /> sees the
-              whole picture.
-            </h2>
-
-            <p className="mt-4 mb-0 text-[15px] leading-[1.65] text-[#475467] max-w-[80ch]">
-              Financial health and sanctions are only two lenses. HatfieldIQ
-              connects the financial, cyber, legal, regulatory, corporate,
-              geopolitical, supply-chain and economic picture around the same
-              company.
-            </p>
-
-            <div className="mt-9 grid grid-cols-1 md:grid-cols-2 gap-x-14 gap-y-7 border-t border-[#E2E7EF] pt-8">
-              {QUESTIONS.map(({ q, a }) => (
-                <div key={q}>
-                  <h3 className="m-0 font-serif font-normal text-[18px] md:text-[19px] leading-[1.3] tracking-[-0.01em] text-[#0A1A33]">
-                    {q}
-                  </h3>
-                  <p className="mt-2 mb-0 text-[13px] leading-[1.65] text-[#667085]">
-                    {a}
-                  </p>
-                </div>
-              ))}
-            </div>
-
-            <div className="mt-9 grid grid-cols-1 md:grid-cols-2 gap-x-14 gap-y-7 border-t border-[#E2E7EF] pt-8">
-              <div>
-                <p className={kicker}>
-                  Ask <span className="normal-case">HatfieldIQ</span>
-                </p>
-                <p className="mt-2 mb-0 text-[14px] leading-[1.65] text-[#101828]">
-                  A thirteenth question? Ask in plain English. HatfieldIQ answers
-                  from your own portfolio evidence and shows where the answer
-                  came from.
-                </p>
-              </div>
-              <div>
-                <p className={kicker}>Due diligence</p>
-                <p className="mt-2 mb-0 text-[14px] leading-[1.65] text-[#101828]">
-                  Every company gets a standard or enhanced due-diligence
-                  level, and HatfieldIQ says plainly which factors it could not
-                  assess.
-                </p>
-              </div>
-            </div>
-
-            <div className="mt-10 bg-[#071326] rounded-2xl px-6 md:px-[38px] py-[30px] flex flex-col md:flex-row md:items-center justify-between gap-6">
-              <div>
-                <p className="m-0 font-serif text-[22px] md:text-[26px] font-semibold text-white leading-[1.2]">
-                  Not separate feeds. One intelligence picture.
-                </p>
-                <p className="mt-2 mb-0 text-[13px] text-[#B8C4D6]">
-                  Know before risk becomes your news headline.
-                </p>
-              </div>
-
-              <button
-                type="button"
-                onClick={startTrial}
-                className="shrink-0 px-[18px] py-[11px] rounded-[7px] border-0 cursor-pointer text-[13px] font-semibold bg-[#2F6BFF] text-white hover:bg-[#245CE0] transition-colors"
-              >
-                Start your free trial
-              </button>
-            </div>
-          </section>
-
-          {/* SAMPLE RISK REPORT */}
-          {SAMPLE_REPORT_URL && (
-            <section
-              id="sample"
-              className="scroll-mt-8 border-t border-[#E2E7EF] pt-[46px] mt-[54px]"
-            >
-              <div className="grid lg:grid-cols-[minmax(0,1fr)_320px] gap-10 lg:gap-14 items-start">
-                <div>
-                  <p className="m-0 text-[12px] font-semibold tracking-[0.16em] text-[#2F6BFF] uppercase">
-                    See the output
-                  </p>
-
-                  <h2 className="mt-4 mb-0 text-[26px] md:text-[30px] font-semibold tracking-[-0.025em] text-[#0A1A33]">
-                    A sample risk report
-                  </h2>
-
-                  <p className="mt-4 mb-0 text-[15px] leading-[1.65] text-[#475467] max-w-[62ch]">
-                    This is a real HatfieldIQ report on a public company, with
-                    nothing added for the brochure. It shows the shape of what
-                    lands in front of your team: what changed, why it matters,
-                    and the evidence behind it.
-                  </p>
-
-                  <ul className="list-none m-0 mt-6 p-0 grid sm:grid-cols-2 gap-x-8">
-                    <li className={domainStyle}>
-                      Financial health &mdash; reported figures, Piotroski
-                      F-Score, Altman Z-Score and Merton analysis, with the
-                      trend behind each
-                    </li>
-
-                    <li className={domainStyle}>
-                      Sanctions and watchlist position, including PEP
-                      identification
-                    </li>
-
-                    <li className={domainStyle}>
-                      Litigation, regulatory and cybersecurity events over the
-                      review window
-                    </li>
-
-                    <li className={domainStyle}>
-                      Geographic and supply-chain exposure, with the sources
-                      each finding came from
-                    </li>
-                  </ul>
-
-                  <p className="mt-6 mb-0 text-[12px] text-[#667085] max-w-[62ch] leading-[1.6]">
-                    Every finding carries its source, a severity and an audit
-                    trail. AI supports the analysis; your organization retains
-                    decision authority.
-                  </p>
-                </div>
-
-                <div className="bg-[#F6F8FB] rounded-2xl px-6 py-7 w-full">
-                  <p className="m-0 text-[13px] font-semibold text-[#0A1A33]">
-                    Sample risk report
-                  </p>
-
-                  <p className="mt-2 mb-0 text-[12px] text-[#667085] leading-[1.6]">
-                    PDF, no sign-up required.
-                  </p>
-
-                  <a
-                    href={SAMPLE_REPORT_URL}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="mt-5 inline-block px-[18px] py-[11px] rounded-[7px] no-underline text-[13px] font-semibold bg-[#2F6BFF] text-white hover:bg-[#245CE0] transition-colors"
-                  >
-                    Open the sample report
-                  </a>
-
-                  <p className="mt-4 mb-0 text-[11px] text-[#98A2B3] leading-[1.5]">
-                    Opens in a new tab.
-                  </p>
-                </div>
-              </div>
-            </section>
-          )}
-
-          {/* REQUEST ACCESS */}
-          <section
-            id="request"
-            className="scroll-mt-8 bg-[#F6F8FB] rounded-2xl px-6 md:px-[38px] py-[38px] my-[70px]"
-          >
-            <h2 className="m-0 mb-[6px] text-[26px] font-semibold tracking-[-0.025em] text-[#0A1A33]">
-              Request access
-            </h2>
-
-            <p className="m-0 mb-[26px] text-sm text-[#667085]">
-              Confirm your email address, then our team provisions accounts
-              within one business day.
-            </p>
-
-            {result?.ok ? (
-              <div>
-                <p className="text-[15px] font-medium text-[#1B56A6] m-0">
-                  {result.message}
-                </p>
-
-                <p className="mt-3 mb-0 text-[13px] text-[#667085]">
-                  The confirmation link is valid for three days. If it does
-                  not arrive, check your spam folder or email{" "}
-                  <a
-                    href="mailto:contact@hatfield.ai?subject=Registration"
-                    className="text-[#1B56A6]"
-                  >
-                    contact@hatfield.ai
-                  </a>
-                  .
-                </p>
-              </div>
-            ) : (
-              <form onSubmit={handleSubmit} noValidate>
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-x-[18px] gap-y-[15px]">
-
-                  {/* COMPANY */}
-                  <div className="flex flex-col gap-[6px] md:col-span-2">
-                    <label
-                      htmlFor="company"
-                      className="text-[12px] font-medium text-[#667085]"
-                    >
-                      Company name *
-                    </label>
-
-                    <input
-                      id="company"
-                      name="company"
-                      required
-                      autoComplete="organization"
-                      className={fieldStyle("Company name")}
-                    />
-                  </div>
-
-                  {/* FIRST NAME */}
-                  <div className="flex flex-col gap-[6px]">
-                    <label
-                      htmlFor="first"
-                      className="text-[12px] font-medium text-[#667085]"
-                    >
-                      First name *
-                    </label>
-
-                    <input
-                      id="first"
-                      name="first"
-                      required
-                      autoComplete="given-name"
-                      className={fieldStyle("First name")}
-                    />
-                  </div>
-
-                  {/* LAST NAME */}
-                  <div className="flex flex-col gap-[6px]">
-                    <label
-                      htmlFor="last"
-                      className="text-[12px] font-medium text-[#667085]"
-                    >
-                      Last name *
-                    </label>
-
-                    <input
-                      id="last"
-                      name="last"
-                      required
-                      autoComplete="family-name"
-                      className={fieldStyle("Last name")}
-                    />
-                  </div>
-
-                  {/* SUFFIX */}
-                  <div className="flex flex-col gap-[6px]">
-                    <label
-                      htmlFor="suffix"
-                      className="text-[12px] font-medium text-[#667085]"
-                    >
-                      Suffix
-                    </label>
-
-                    <input
-                      id="suffix"
-                      name="suffix"
-                      placeholder="Jr., III, CFA"
-                      className={fieldStyle("Suffix")}
-                    />
-                  </div>
-
-                  {/* EMAIL */}
-                  <div className="flex flex-col gap-[6px]">
-                    <label
-                      htmlFor="email"
-                      className="text-[12px] font-medium text-[#667085]"
-                    >
-                      Work email *
-                    </label>
-
-                    <input
-                      id="email"
-                      name="email"
-                      type="email"
-                      required
-                      autoComplete="email"
-                      className={fieldStyle("Work email")}
-                    />
-
-                    <span className="text-[11px] text-[#98A2B3]">
-                      Corporate address required.
-                    </span>
-                  </div>
-
-                  {/* ROLE */}
-                  <div className="flex flex-col gap-[6px]">
-                    <label
-                      htmlFor="role"
-                      className="text-[12px] font-medium text-[#667085]"
-                    >
-                      Your role *
-                    </label>
-
-                    <input
-                      id="role"
-                      name="role"
-                      required
-                      autoComplete="organization-title"
-                      className={fieldStyle("Your role")}
-                    />
-                  </div>
-
-                  {/* PHONE */}
-                  <div className="flex flex-col gap-[6px]">
-                    <label
-                      htmlFor="phone"
-                      className="text-[12px] font-medium text-[#667085]"
-                    >
-                      Phone (optional)
-                    </label>
-
-                    <input
-                      id="phone"
-                      name="phone"
-                      type="tel"
-                      autoComplete="tel"
-                      className={fieldStyle("Phone")}
-                    />
-                  </div>
-
-                  {/* INDUSTRY - options from GET /api/sectors (item 7) */}
-                  <div className="flex flex-col gap-[6px]">
-                    <label
-                      htmlFor="industry"
-                      className="text-[12px] font-medium text-[#667085]"
-                    >
-                      Industry *
-                    </label>
-
-                    {/* Item 50: no "Other" - the server's sectors only. */}
-                    <select
-                      id="industry"
-                      name="industry"
-                      required
-                      value={industry}
-                      onChange={(e) => setIndustry(e.target.value)}
-                      className={fieldStyle("Industry")}
-                    >
-                      <option value="">Select</option>
-                      {sectors.map((s) => (
-                        <option key={s}>{s}</option>
-                      ))}
-                    </select>
-                  </div>
-
-                  {/* SUBSCRIPTION (item 29): trial or paid */}
-                  <div className="flex flex-col gap-[6px]">
-                    <label
-                      htmlFor="subscription"
-                      className="text-[12px] font-medium text-[#667085]"
-                    >
-                      Subscription *
-                    </label>
-
-                    <select
-                      id="subscription"
-                      name="subscription"
-                      required
-                      value={subscription}
-                      onChange={(e) => handleSubscriptionChange(e.target.value)}
-                      className={fieldStyle("Subscription")}
-                    >
-                      <option value="">Select</option>
-                      <option value="demo">Free trial</option>
-                      <option value="paid">Paid subscription</option>
-                    </select>
-                  </div>
-
-                  {/* FREE TRIAL (item 51): which trial, for a free trial
-                      only. Lists the trials that exist (GET /api/trials). */}
-                  {subscription === "demo" && (
-                    <div className="flex flex-col gap-[6px]">
-                      <label
-                        htmlFor="trial"
-                        className="text-[12px] font-medium text-[#667085]"
-                      >
-                        Free trial *
-                      </label>
-
-                      <select
-                        id="trial"
-                        name="trial"
-                        required
-                        value={selectedTrial}
-                        onChange={(e) => setSelectedTrial(e.target.value)}
-                        className={fieldStyle("Free trial")}
-                      >
-                        <option value="">Select</option>
-                        {trials.map((t) => (
-                          <option key={t.key} value={t.key}>
-                            {t.label}
-                          </option>
-                        ))}
-                      </select>
-
-                      <span className="text-[11px] text-[#98A2B3]">
-                        Pre-selected companies in this industry, read-only.
-                        It can differ from your own.
-                      </span>
-                    </div>
-                  )}
-
-                  {/* COMPANIES TO MONITOR (item 29) */}
-                  <div className="flex flex-col gap-[6px]">
-                    <label
-                      htmlFor="companies"
-                      className="text-[12px] font-medium text-[#667085]"
-                    >
-                      Companies to monitor
-                      {subscription === "paid" && " *"}
-                    </label>
-
-                    <input
-                      id="companies"
-                      name="companies"
-                      type="number"
-                      inputMode="numeric"
-                      min={1}
-                      step={1}
-                      value={companiesText}
-                      disabled={subscription !== "paid"}
-                      required={subscription === "paid"}
-                      placeholder={
-                        subscription === "demo"
-                          ? "Pre-selected"
-                          : subscription === ""
-                          ? "Select subscription first"
-                          : "1 or more"
-                      }
-                      onChange={(e) =>
-                        setCompaniesText(e.target.value.replace(/\D/g, ""))
-                      }
-                      className={
-                        subscription !== "paid"
-                          ? "text-sm bg-[#EAECF0] text-[#98A2B3] border border-[#D0D5DD] rounded-lg px-3 py-[11px] w-full outline-none cursor-not-allowed"
-                          : fieldStyle("Companies to monitor")
-                      }
-                    />
-
-                    {subscription === "paid" && companies >= 1 && (
-                      <span className="text-[11px] text-[#667085]">
-                        {usd(estimateMonthly)} a month &middot;{" "}
-                        {usd(estimateMonthly * ANNUAL_MONTHS)} annual prepaid
-                      </span>
-                    )}
-                  </div>
-
-                  {/* BILLING */}
-                  <div className="flex flex-col gap-[6px]">
-                    <label
-                      htmlFor="billing"
-                      className="text-[12px] font-medium text-[#667085]"
-                    >
-                      Billing preference
-                      {subscription === "paid" && " *"}
-                    </label>
-
-                    <select
-                      id="billing"
-                      name="billing"
-                      value={selectedBilling}
-                      disabled={billingDisabled}
-                      required={subscription === "paid"}
-                      onChange={(e) => {
-                        setSelectedBilling(e.target.value);
-                        setBillingError(false);
-                      }}
-                      className={`text-sm border rounded-lg px-3 py-[11px] w-full outline-none transition-colors ${
-                        billingDisabled
-                          ? "bg-[#EAECF0] text-[#98A2B3] border-[#D0D5DD] cursor-not-allowed"
-                          : billingError
-                          ? "bg-white text-[#101828] border-[#B23B3B]"
-                          : "bg-white text-[#101828] border-[#E2E7EF] focus:border-[#2F6BFF]"
-                      }`}
-                    >
-                      <option value="">
-                        {billingPlaceholder}
-                      </option>
-
-                      {!billingDisabled && (
-                        <>
-                          <option value="monthly">
-                            Monthly
-                          </option>
-
-                          <option value="annual">
-                            Annual
-                          </option>
-                        </>
-                      )}
-                    </select>
-
-                    {billingError && (
-                      <span className="text-[11px] text-[#B23B3B] mt-[2px]">
-                        Please select Monthly or Annual.
-                      </span>
-                    )}
-                  </div>
-
-                  {/* NOTES */}
-                  <div className="flex flex-col gap-[6px] md:col-span-2">
-                    <label
-                      htmlFor="notes"
-                      className="text-[12px] font-medium text-[#667085]"
-                    >
-                      Anything we should know?
-                    </label>
-
-                    <textarea
-                      id="notes"
-                      name="notes"
-                      className="min-h-[72px] text-sm text-[#101828] bg-white border border-[#E2E7EF] rounded-lg px-3 py-[11px] w-full outline-none resize-y focus:border-[#2F6BFF]"
-                    />
-                  </div>
-                </div>
-
-                {/* HONEYPOT - hidden from people, assistive tech, tab order
-                    and autofill (item 6). */}
-                <div
-                  aria-hidden="true"
-                  style={{
-                    position: "absolute",
-                    left: "-9999px",
-                    width: "1px",
-                    height: "1px",
-                    overflow: "hidden",
-                  }}
-                >
-                  <label htmlFor="company_website">
-                    Company website (leave blank)
-                  </label>
-                  <input
-                    id="company_website"
-                    name="company_website"
-                    type="text"
-                    tabIndex={-1}
-                    autoComplete="off"
-                  />
-                </div>
-
-                {TURNSTILE_SITE_KEY && (
-                  <div
-                    ref={turnstileRef}
-                    className="cf-turnstile mt-[18px]"
-                    data-sitekey={TURNSTILE_SITE_KEY}
-                    data-theme="light"
-                  />
-                )}
-
-                {result && !result.ok && (
-                  <p
-                    role="alert"
-                    className="mt-[18px] mb-0 text-[13px] text-[#B23B3B]"
-                  >
-                    {result.message}
-                  </p>
-                )}
-
-                <div className="flex flex-col sm:flex-row sm:items-center gap-4 mt-[22px]">
-                  <button
-                    type="submit"
-                    disabled={sending}
-                    className={`inline-block px-[18px] py-[11px] rounded-[7px] text-[13px] font-semibold border-0 text-white transition-colors ${
-                      sending
-                        ? "bg-[#98A2B3] cursor-not-allowed"
-                        : "bg-[#2F6BFF] hover:bg-[#245CE0] cursor-pointer"
-                    }`}
-                  >
-                    {sending ? "Sending\u2026" : "Request access"}
-                  </button>
-
-                  <p className="m-0 text-[12px] text-[#667085]">
-                    We use your details only to provision and support your
-                    account.
-                    {selectedTier === "demo" && (
-                      <>
-                        {" "}
-                        You selected the{" "}
-                        <strong className="text-[#101828]">
-                          {selectedTrialLabel
-                            ? `${selectedTrialLabel} free trial`
-                            : "free trial"}
-                        </strong>
-                        .
-                      </>
-                    )}
-                    {selectedTier && selectedTier !== "demo" && (
-                      <>
-                        {" "}
-                        You selected{" "}
-                        <strong className="text-[#101828]">
-                          {companies.toLocaleString("en-US")}{" "}
-                          {companies === 1 ? "company" : "companies"}
-                        </strong>
-                        .
-                      </>
-                    )}
-                  </p>
-                </div>
-              </form>
-            )}
-          </section>
-        </div>
-      </main>
-
-      {/* FOOTER */}
-      <footer className="bg-[#071326] text-[#8FA2BC] text-[12px] py-[27px]">
-        <div className="max-w-[1280px] mx-auto px-5 md:px-[42px] flex flex-col sm:flex-row gap-4 justify-between">
-          {/* Item 12: the d/b/a. */}
-          <p className="m-0">
-            Hatfield Advisory LLC d/b/a Hatfield.ai&trade;, St. Petersburg, Florida
-          </p>
-
-          <p className="m-0">
-            <a
-              href="#request"
-              className="text-[#C8D3E3] no-underline hover:text-white"
-            >
-              Request access
-            </a>
-
-            {SAMPLE_REPORT_URL && (
-              <>
-                {"  \u00b7  "}
-
-                <a
-                  href="#sample"
-                  className="text-[#C8D3E3] no-underline hover:text-white"
-                >
-                  Sample risk report
-                </a>
-              </>
-            )}
-
-            {"  \u00b7  "}
-
-            {/* Item 24: the tear sheet. */}
-            <a
-              href={SIGNAL_PDF_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-[#C8D3E3] no-underline hover:text-white"
-            >
-              HatfieldIQ overview (PDF)
-            </a>
-
-            {"  \u00b7  "}
-
-            <a
-              href="/contact"
-              className="text-[#C8D3E3] no-underline hover:text-white"
-            >
-              Contact us
-            </a>
-
-            {"  \u00b7  "}
-
-            {/* Item 9: /login, not the app root. */}
-            <a
-              href={SIGNAL_LOGIN_URL}
-              className="text-[#C8D3E3] no-underline hover:text-white"
-            >
-              Client sign in
-            </a>
-          </p>
-        </div>
-      </footer>
-    </div>
-  );
-};
-
-export default Signal;
