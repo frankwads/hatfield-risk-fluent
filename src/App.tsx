@@ -108,6 +108,7 @@ const App = () => (
 
         <Analytics />
       </BrowserRouter>
+      <Analytics />
     </TooltipProvider>
   </QueryClientProvider>
 );
