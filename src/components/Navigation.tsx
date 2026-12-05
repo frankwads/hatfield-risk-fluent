@@ -84,17 +84,13 @@ import logoBlack from "@/assets/h-logo-black.png";
 const BRAND_TEXT = "text-[color:hsl(var(--brand-blue))]";
 const BRAND_HOVER = "hover:text-[color:hsl(var(--brand-blue))]";
 
-const navLabel = (name: string) =>
-  name.startsWith("Hatfield") && name.length > "Hatfield".length ? (
-    <>
-      Hatfield
-      <span className={`font-bold ${BRAND_TEXT}`}>
-        {name.slice("Hatfield".length)}
-      </span>
-    </>
-  ) : (
-    name
-  );
+// 2026-12-05 (Frank): "change risq and iq back" / "Back to white". The menu
+// items HatfieldRISQ and HatfieldIQ are plain text again, in the same colour
+// and weight as every other menu item; the blue, bold "RISQ" / "IQ" endings
+// are gone. navLabel(), which drew the two-tone ending, is deleted and the
+// menu prints item.name directly. This overrides the 2026-11-12, 2026-11-13
+// and 2026-11-14 notes above for the menu endings only. Still brand blue:
+// ".ai" in the logo, the current-page item and the hover colour.
 
 const Navigation = () => {
   const location = useLocation();
@@ -233,11 +229,23 @@ const Navigation = () => {
                 the extralight strokes are so thin that the blue renders
                 darker and duller than ".ai" and the "IQ" / "RISQ" endings.
                 Weight raised from extralight (200) to medium (500) so the
-                same blue reads the same. Size, spacing, wording unchanged. */}
+                same blue reads the same. Size, spacing, wording unchanged.
+                2026-12-05, later again (Frank): "Change the intelligent
+                choice to white and capitalize as follows: The Intelligent
+                Choice". No longer blue: white over the dark header, and the
+                same dark navy as "Hatfield" once the header turns light over
+                the ticker and light sections (white would vanish there), so
+                the tagline always matches "Hatfield" above it. Wording is
+                "The Intelligent Choice", still no full stop. Weight stays
+                medium (500); size, spacing and position unchanged. */}
             <div
-              className={`text-xs font-medium -mt-1 transition-colors duration-300 ${BRAND_TEXT}`}
+              className={`text-xs font-medium -mt-1 transition-colors duration-300 ${
+                isDarkText
+                  ? "text-[hsl(215,45%,15%)]"
+                  : "text-foreground"
+              }`}
             >
-              The intelligent choice
+              The Intelligent Choice
             </div>
           </Link>
 
@@ -255,7 +263,7 @@ const Navigation = () => {
                       : `font-medium text-foreground ${BRAND_HOVER}`
                 }`}
               >
-                {navLabel(item.name)}
+                {item.name}
               </Link>
             ))}
 
@@ -309,7 +317,7 @@ const Navigation = () => {
                     : "font-medium text-foreground"
                 }`}
               >
-                {navLabel(item.name)}
+                {item.name}
               </Link>
             ))}
 
