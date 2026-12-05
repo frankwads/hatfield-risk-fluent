@@ -221,14 +221,16 @@ const Navigation = () => {
               <span className={`font-extrabold ${BRAND_TEXT}`}>.ai</span>
             </div>
 
+            {/* 2026-12-05 (Frank): "make it electric blue and remove the
+                period". The tagline is brand blue (BRAND_TEXT, #2979FF), the
+                same blue as ".ai" above it, over both the dark and the light
+                header, so it no longer switches colour on scroll. Wording is
+                now "The intelligent choice" with no full stop. Size, weight
+                (extralight), spacing and position unchanged. */}
             <div
-              className={`text-xs font-extralight -mt-1 transition-colors duration-300 ${
-                isDarkText
-                  ? "text-[hsl(215,45%,25%)]"
-                  : "text-muted-foreground"
-              }`}
+              className={`text-xs font-extralight -mt-1 transition-colors duration-300 ${BRAND_TEXT}`}
             >
-              The intelligent choice.
+              The intelligent choice
             </div>
           </Link>
 
