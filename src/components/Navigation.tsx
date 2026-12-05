@@ -226,9 +226,16 @@ const Navigation = () => {
                 same blue as ".ai" above it, over both the dark and the light
                 header, so it no longer switches colour on scroll. Wording is
                 now "The intelligent choice" with no full stop. Size, weight
-                (extralight), spacing and position unchanged. */}
+                (extralight), spacing and position unchanged.
+                2026-12-05, later (Frank): "the blue for intelligent choice
+                and other heading names needs to be same electric blue". It
+                already was the same colour value (BRAND_TEXT), but at text-xs
+                the extralight strokes are so thin that the blue renders
+                darker and duller than ".ai" and the "IQ" / "RISQ" endings.
+                Weight raised from extralight (200) to medium (500) so the
+                same blue reads the same. Size, spacing, wording unchanged. */}
             <div
-              className={`text-xs font-extralight -mt-1 transition-colors duration-300 ${BRAND_TEXT}`}
+              className={`text-xs font-medium -mt-1 transition-colors duration-300 ${BRAND_TEXT}`}
             >
               The intelligent choice
             </div>
