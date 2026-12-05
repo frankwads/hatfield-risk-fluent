@@ -22,6 +22,9 @@ import HoverBinaryLogo from "@/components/HoverBinaryLogo";
 import PdfIcon from "@/components/PdfIcon";
 // 2026-11-12 (Frank): one definition of the product wordmark, shared with
 // the product pages, so font and colour are the same everywhere.
+// 2026-12-05 (Frank): on this page the two-tone wordmark is now used ONLY in
+// the ticker's dark heading boxes (tickerWordmark below); see the
+// 2026-12-05 entry in the rename notes.
 import ProductName from "@/components/ProductName";
 import heroNetwork from "@/assets/hero-network.jpg";
 import logoColor from "@/assets/logo-color.png";
@@ -81,7 +84,8 @@ import { ArrowRight, Play } from "lucide-react";
 // stay, in the same order. Both destinations are still one click away:
 // Capabilities from the header menu, and the HatfieldIQ page from the header
 // menu and from the HatfieldIQ heading box in the ticker. The ArrowRight icon
-// was used only by those two links, so it is no longer imported. Dated
+// was used only by those two links and was dropped then; it is imported again
+// since 2026-11-18 for the arrow on the launch announcement strip. Dated
 // comments further down that describe the two links are history.
 // 2026-11-13, later (Frank): "the .ai ... is still white instead of blue".
 // ".ai" is now brand blue wherever the company name Hatfield.ai is shown in
@@ -92,6 +96,28 @@ import { ArrowRight, Play } from "lucide-react";
 // are one weight step heavier than the text around them: medium (500) in
 // the regular-weight sentence, semibold (600) on the button. The product
 // wordmarks on this page get the same treatment through ProductName.
+// 2026-12-05 (Frank): TEXT-COLOUR REFINEMENT ("remove decorative blue text
+// highlighting from company and product names throughout the main body";
+// "keep the ticker's dark heading boxes as is"). Colour only, no redesign.
+// What changed in this file, and nothing else:
+//   - ".ai" in "Hatfield.ai" is no longer blue and no longer one weight step
+//     heavier: the announcement strip, the opening sentence and the
+//     "Hatfield.ai Introduction" button. It now matches "Hatfield" beside it.
+//   - HatfieldIQ / HatfieldRISQ are plain text, in the colour of the text
+//     around them, in: the announcement strip, the two hero panels, the
+//     "Together..." line, the two commercial buttons and the Platform
+//     Capabilities panel. "IQ" / "RISQ" lose the blue and the extra weight
+//     step with it (Frank agreed both go together, 2026-12-05). This
+//     overrides the 2026-11-13 and 2026-11-14 entries above for those places.
+//   - The announcement strip and the hero panels kept the name white
+//     (text-foreground) and heavier than the sentence around it; that is now
+//     <strong className="font-semibold text-foreground">, the same lead-in
+//     style the Platform Capabilities panel already uses.
+// NOT changed: the header (Navigation) keeps its blue accents; the ticker's
+// dark heading boxes keep the two-tone wordmark (tickerWordmark, ProductName
+// with onDark); the blue "NEW" badge, focus outlines, the Schedule a Demo
+// button, logos, images, PDFs and videos; the trademark symbol stays on the
+// two hero panel names only; all wording, layout, sizes and spacing.
 
 // 2026-11-18 (Frank): "have something on homepage announcing the launch and
 // linking to the press release". A slim announcement strip sits above the
@@ -623,10 +649,10 @@ const Index = () => {
                   <span className="shrink-0 rounded-full bg-[color:hsl(var(--brand-blue))] px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider text-white">
                     New
                   </span>
+                  {/* 2026-12-05: names plain, no blue (see rename notes). */}
                   <span className="min-w-0">
-                    Hatfield<span className="font-medium text-[color:hsl(var(--brand-blue))]">.ai</span>{" "}
-                    launches{" "}
-                    <ProductName product="IQ" onDark className="text-foreground" />
+                    Hatfield.ai launches{" "}
+                    <strong className="font-semibold text-foreground">HatfieldIQ</strong>
                     <span className="hidden sm:inline"> &mdash; read the announcement</span>
                   </span>
                   <ArrowRight
@@ -653,9 +679,11 @@ const Index = () => {
                     text-lg/md:text-xl) so the hero is short enough to share
                     the screen with the banner.
                     2026-11-13 (Frank): ".ai" in brand blue, as in the
-                    header logo. Wording unchanged. */}
+                    header logo. Wording unchanged.
+                    2026-12-05 (Frank): ".ai" back to the sentence's own
+                    colour and weight. */}
                 <p className="text-lg text-muted-foreground leading-relaxed">
-                  Hatfield<span className="font-medium text-[color:hsl(var(--brand-blue))]">.ai</span>&trade; brings third-party risk management and real-world
+                  Hatfield.ai&trade; brings third-party risk management and real-world
                   risk intelligence together on one AI-native platform.
                 </p>
               </div>
@@ -698,7 +726,9 @@ const Index = () => {
                     2026-10-02 (rev 16, Frank): the icon at the right of each
                     panel is the white page with a red "PDF" label (PdfIcon,
                     src/components/PdfIcon.tsx). Panel size, copy, spacing
-                    and click behaviour are unchanged. */}
+                    and click behaviour are unchanged.
+                    2026-12-05 (Frank): the product name opening each panel
+                    is plain white text, no blue suffix; trademark kept. */}
                 <a
                   href={NEXUS_PDF_SRC}
                   target="_blank"
@@ -707,7 +737,7 @@ const Index = () => {
                   className="group flex items-start gap-4 rounded-lg border border-white/20 bg-white/5 p-5 transition-colors duration-300 hover:bg-white/10 hover:border-white/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
                 >
                   <span className="flex-1 text-base text-muted-foreground leading-relaxed">
-                    <ProductName product="RISQ" tm onDark className="text-foreground" /> provides the
+                    <strong className="font-semibold text-foreground">HatfieldRISQ&trade;</strong> provides the
                     operating system for third-party risk —
                     managing the entire lifecycle from intake and legal-entity
                     resolution through contracting, risk assessment, operational
@@ -727,7 +757,7 @@ const Index = () => {
                   className="group flex items-start gap-4 rounded-lg border border-white/20 bg-white/5 p-5 transition-colors duration-300 hover:bg-white/10 hover:border-white/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
                 >
                   <span className="flex-1 text-base text-muted-foreground leading-relaxed">
-                    <ProductName product="IQ" tm onDark className="text-foreground" /> provides the
+                    <strong className="font-semibold text-foreground">HatfieldIQ&trade;</strong> provides the
                     intelligence layer — continuously monitoring
                     the companies that matter across financial health,
                     cybersecurity, sanctions, litigation, regulatory developments,
@@ -745,10 +775,11 @@ const Index = () => {
               <div className="lg:col-start-1 lg:row-start-2 lg:self-start">
                 {/* 2026-11-13 (Frank): the two product names in this line
                     are the two-tone wordmark, "RISQ" and "IQ" in brand blue.
-                    Wording unchanged. */}
+                    Wording unchanged.
+                    2026-12-05 (Frank): both names plain, same white and
+                    weight as the rest of the line. */}
                 <p className="text-lg lg:text-xl text-foreground font-semibold mb-6 leading-relaxed">
-                  Together, <ProductName product="RISQ" onDark /> and{" "}
-                  <ProductName product="IQ" onDark /> give organizations a connected view
+                  Together, HatfieldRISQ and HatfieldIQ give organizations a connected view
                   of third-party risk — assess what you know, monitor what
                   changes, and act on what matters.
                 </p>
@@ -794,7 +825,9 @@ const Index = () => {
                       and "Missing Description".
                       2026-11-13 (Frank): ".ai" on this button is brand blue,
                       as in the header logo. Name and "Introduction" share
-                      one <span> so the space between them is kept. */}
+                      one <span> so the space between them is kept.
+                      2026-12-05 (Frank): ".ai" plain, same colour and weight
+                      as the rest of the label. */}
                   <Dialog>
                     <DialogTrigger asChild>
                       <Button
@@ -804,7 +837,7 @@ const Index = () => {
                       >
                         <Play className="mr-2" size={18} />
                         <span>
-                          Hatfield<span className="font-semibold text-[color:hsl(var(--brand-blue))]">.ai</span> Introduction
+                          Hatfield.ai Introduction
                         </span>
                       </Button>
                     </DialogTrigger>
@@ -853,7 +886,9 @@ const Index = () => {
                       two-tone wordmark, "RISQ" / "IQ" in brand blue. The
                       name and the word "Commercial" share one <span> so the
                       space between them is kept (a button lays its contents
-                      out in a row and would otherwise drop it). */}
+                      out in a row and would otherwise drop it).
+                      2026-12-05 (Frank): product names on both commercial
+                      buttons are plain, same colour and weight as the label. */}
                   <Dialog>
                     <DialogTrigger asChild>
                       <Button
@@ -863,7 +898,7 @@ const Index = () => {
                       >
                         <Play className="mr-2" size={18} />
                         <span>
-                          <ProductName product="RISQ" onDark /> Commercial
+                          HatfieldRISQ Commercial
                         </span>
                       </Button>
                     </DialogTrigger>
@@ -907,7 +942,7 @@ const Index = () => {
                       >
                         <Play className="mr-2" size={18} />
                         <span>
-                          <ProductName product="IQ" onDark /> Commercial
+                          HatfieldIQ Commercial
                         </span>
                       </Button>
                     </DialogTrigger>
@@ -992,7 +1027,9 @@ const Index = () => {
                   this file). Wording and position unchanged.
                   2026-11-13 (Frank): the four product names in this panel
                   are the two-tone wordmark, "IQ" / "RISQ" in brand blue.
-                  Wording unchanged. */}
+                  Wording unchanged.
+                  2026-12-05 (Frank): the four names are plain text in the
+                  colour of the text around them; no blue. */}
               <a
                 href={COMPARISON_PDF_SRC}
                 target="_blank"
@@ -1003,13 +1040,12 @@ const Index = () => {
                 <span className="flex-1 space-y-5">
                   <p className="text-lg text-muted-foreground leading-relaxed">
                     <strong className="font-semibold text-foreground">
-                      Discover how <ProductName product="IQ" onDark /> and{" "}
-                      <ProductName product="RISQ" onDark /> work together.
+                      Discover how HatfieldIQ and HatfieldRISQ work together.
                     </strong>{" "}
-                    <ProductName product="IQ" onDark /> delivers continuous company intelligence: it
+                    HatfieldIQ delivers continuous company intelligence: it
                     identifies emerging risks and explains what matters across
                     financial, regulatory, cybersecurity and other developments.{" "}
-                    <ProductName product="RISQ" onDark /> connects that intelligence to your third-party
+                    HatfieldRISQ connects that intelligence to your third-party
                     relationships, so risk assessment, governance and action rest
                     on it.
                   </p>
