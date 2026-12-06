@@ -120,6 +120,13 @@ const BRAND_HOVER = "hover:text-[color:hsl(var(--brand-blue))]";
 // section that id on the homepage and add it here and to navItems.
 const HOMEPAGE_SECTIONS = ["#capabilities", "#philosophy"];
 
+// 2026-12-06: true only until the first time any page of the site has
+// rendered this menu. Every page draws its own <Navigation />, so the
+// component's own first-run flag cannot tell "opened from outside" from
+// "arrived from another page of the site"; this module-level flag can,
+// because it lives as long as the site is open in the tab.
+let isFirstPageOfVisit = true;
+
 const Navigation = () => {
   const location = useLocation();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -131,39 +138,84 @@ const Navigation = () => {
   useEffect(() => {
     const isFirstRun = firstRunRef.current;
     firstRunRef.current = false;
+    const openedFromOutside = isFirstRun && isFirstPageOfVisit;
+    isFirstPageOfVisit = false;
     if (location.pathname !== "/") return;
 
     let frame = 0;
     let cancelled = false;
+    const cleanups: Array<() => void> = [];
     if (HOMEPAGE_SECTIONS.includes(location.hash)) {
       const sectionId = location.hash.slice(1);
-      // 2026-12-06 (Frank, "fix it"): wait for the site font before
-      // scrolling. On a fresh visit to a link such as /#philosophy the page
-      // first draws in a fallback font; when Space Grotesk arrives (a few
-      // hundred milliseconds later) the text above the section re-wraps and
-      // the section moves down, by 78px on a phone (measured), so the
-      // scroll used to stop short. Waiting for document.fonts.ready means
-      // the scroll aims at the section's final position. The wait is capped
-      // at 1.2 seconds so a slow connection never holds the scroll back for
-      // long. When the font is already loaded (every click inside the
-      // site) the scroll starts at once, exactly as before.
-      const scroll = () => {
-        if (cancelled) return;
-        document
-          .getElementById(sectionId)
-          ?.scrollIntoView({ behavior: "smooth" });
-      };
-      frame = window.requestAnimationFrame(() => {
-        const fonts = document.fonts;
-        if (!fonts || fonts.status === "loaded") {
-          scroll();
-          return;
+      const section = () => document.getElementById(sectionId);
+
+      if (openedFromOutside) {
+        // 2026-12-06, later (Frank: "https://www.hatfield.ai/#philosophy
+        // ... works but iphone still goes to hatfield.ai home page"). A link
+        // opened straight from outside (email, Messages, a bookmark, typed
+        // in) now JUMPS to the section instead of gliding. On a phone the
+        // page is still settling at that moment (the font arriving, the
+        // address bar resizing the screen), and a gliding scroll can be
+        // cancelled part-way - the iPhone stayed at the top. A jump cannot
+        // be cancelled. Because the section can still move while the page
+        // finishes loading, the position is checked again when the font is
+        // ready, when the page has fully loaded, and at 0.5s, 1.5s and 3s,
+        // and corrected if it is more than 2px out. The checks stop the
+        // moment the visitor touches, scrolls or presses a key, so the page
+        // never fights the visitor. Not tested on a real iPhone by Claude
+        // (no Safari available in its test environment); tested in Chrome
+        // with the font held back up to 2.5 seconds.
+        let userMoved = false;
+        const jump = () => {
+          if (cancelled || userMoved) return;
+          const el = section();
+          if (!el) return;
+          if (Math.abs(el.getBoundingClientRect().top) > 2) {
+            el.scrollIntoView({ behavior: "auto", block: "start" });
+          }
+        };
+        const stop = () => {
+          userMoved = true;
+        };
+        const userEvents = ["touchstart", "wheel", "keydown", "pointerdown"];
+        userEvents.forEach((ev) =>
+          window.addEventListener(ev, stop, { passive: true, once: true }),
+        );
+        cleanups.push(() =>
+          userEvents.forEach((ev) => window.removeEventListener(ev, stop)),
+        );
+        frame = window.requestAnimationFrame(jump);
+        document.fonts?.ready.then(jump);
+        if (document.readyState !== "complete") {
+          window.addEventListener("load", jump, { once: true });
+          cleanups.push(() => window.removeEventListener("load", jump));
         }
-        Promise.race([
-          fonts.ready,
-          new Promise((resolve) => window.setTimeout(resolve, 1200)),
-        ]).then(scroll);
-      });
+        [500, 1500, 3000].forEach((ms) => {
+          const t = window.setTimeout(jump, ms);
+          cleanups.push(() => window.clearTimeout(t));
+        });
+      } else {
+        // A click inside the site (menu, Back / Forward, or arriving from
+        // another page of the site): the page is already settled, so glide
+        // smoothly as before. The font wait below
+        // (2026-12-06, "fix it") only matters if the font is somehow still
+        // loading; it is capped at 1.2 seconds.
+        const scroll = () => {
+          if (cancelled) return;
+          section()?.scrollIntoView({ behavior: "smooth" });
+        };
+        frame = window.requestAnimationFrame(() => {
+          const fonts = document.fonts;
+          if (!fonts || fonts.status === "loaded") {
+            scroll();
+            return;
+          }
+          Promise.race([
+            fonts.ready,
+            new Promise((resolve) => window.setTimeout(resolve, 1200)),
+          ]).then(scroll);
+        });
+      }
     } else if (location.hash === "" && !isFirstRun) {
       frame = window.requestAnimationFrame(() => {
         window.scrollTo({ top: 0, left: 0, behavior: "auto" });
@@ -173,6 +225,7 @@ const Navigation = () => {
     return () => {
       cancelled = true;
       window.cancelAnimationFrame(frame);
+      cleanups.forEach((fn) => fn());
     };
   }, [location]);
 
