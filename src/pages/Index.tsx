@@ -26,6 +26,11 @@ import PdfIcon from "@/components/PdfIcon";
 // the ticker's dark heading boxes (tickerWordmark below); see the
 // 2026-12-05 entry in the rename notes.
 import ProductName from "@/components/ProductName";
+// 2026-12-05 (Frank, "Our Philosophy" directive): the homepage philosophy
+// section, defined in its own file (src/components/PhilosophySection.tsx).
+// It is placed after Processing Intelligence and before Schedule a Demo; see
+// the note where it is rendered below.
+import PhilosophySection from "@/components/PhilosophySection";
 import heroNetwork from "@/assets/hero-network.jpg";
 import logoColor from "@/assets/logo-color.png";
 import heroHLogo from "@/assets/hero-h-logo.png";
@@ -1211,6 +1216,18 @@ const Index = () => {
           </div>
         </div>
       </section>
+
+      {/* Our Philosophy (2026-12-05, Frank's "Our Philosophy" directive).
+          Placed here, after the visitor has seen what the platform is
+          (hero, ticker) and what it does (Platform Capabilities, Processing
+          Intelligence), as the reason to trust how it is built, directly
+          before the one call to action. Its bottom edge fades into the
+          colour at the top of the Schedule a Demo band, so the brand
+          signature leads into the button. The section is dark and has no
+          data-light-section attribute, so the header colour rule in
+          src/components/Navigation.tsx is unaffected. Nothing else on the
+          page changed. */}
+      <PhilosophySection />
 
       {/* CTA Section */}
       {/* 2026-10-13 (Frank, "restore"): "relative z-10" put back on the
