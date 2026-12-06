@@ -134,12 +134,35 @@ const Navigation = () => {
     if (location.pathname !== "/") return;
 
     let frame = 0;
+    let cancelled = false;
     if (HOMEPAGE_SECTIONS.includes(location.hash)) {
       const sectionId = location.hash.slice(1);
-      frame = window.requestAnimationFrame(() => {
+      // 2026-12-06 (Frank, "fix it"): wait for the site font before
+      // scrolling. On a fresh visit to a link such as /#philosophy the page
+      // first draws in a fallback font; when Space Grotesk arrives (a few
+      // hundred milliseconds later) the text above the section re-wraps and
+      // the section moves down, by 78px on a phone (measured), so the
+      // scroll used to stop short. Waiting for document.fonts.ready means
+      // the scroll aims at the section's final position. The wait is capped
+      // at 1.2 seconds so a slow connection never holds the scroll back for
+      // long. When the font is already loaded (every click inside the
+      // site) the scroll starts at once, exactly as before.
+      const scroll = () => {
+        if (cancelled) return;
         document
           .getElementById(sectionId)
           ?.scrollIntoView({ behavior: "smooth" });
+      };
+      frame = window.requestAnimationFrame(() => {
+        const fonts = document.fonts;
+        if (!fonts || fonts.status === "loaded") {
+          scroll();
+          return;
+        }
+        Promise.race([
+          fonts.ready,
+          new Promise((resolve) => window.setTimeout(resolve, 1200)),
+        ]).then(scroll);
       });
     } else if (location.hash === "" && !isFirstRun) {
       frame = window.requestAnimationFrame(() => {
@@ -147,7 +170,10 @@ const Navigation = () => {
       });
     }
 
-    return () => window.cancelAnimationFrame(frame);
+    return () => {
+      cancelled = true;
+      window.cancelAnimationFrame(frame);
+    };
   }, [location]);
 
   useEffect(() => {

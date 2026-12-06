@@ -716,6 +716,18 @@ const Index = () => {
                   <img
                     src={hero3dLogo}
                     alt="Hatfield 3D Logo"
+                    // 2026-12-06 (Frank, "fix it"): width and height give
+                    // the browser the image's real size (500 x 500 pixels)
+                    // before it downloads, so it reserves the space from the
+                    // first frame. Without them the hero grew by about 140px
+                    // when the logo arrived (~0.6s after load), pushing the
+                    // whole page down: a link such as /#philosophy or
+                    // /#capabilities landed about 40px short of its section,
+                    // and the homepage scored 0.106 for layout shift. The
+                    // classes below still set the size shown on screen, so
+                    // the logo looks exactly as before.
+                    width={500}
+                    height={500}
                     className="w-48 sm:w-56 lg:w-80 h-auto object-contain"
                   />
                 </div>
