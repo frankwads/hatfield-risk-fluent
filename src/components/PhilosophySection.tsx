@@ -41,12 +41,22 @@
 // still off screen. Otherwise the finished picture is simply shown. The CSS
 // is also wrapped in prefers-reduced-motion: no-preference, as a second
 // guard. No animation library.
+// 2026-12-06 (Frank: "if i go back home and then back to philosophy
+// animation is static"): the animation now also replays after every
+// navigation on the homepage - a click on Home, Capabilities or Our
+// Philosophy in the menu, or the browser's Back / Forward buttons - the
+// next time the graphic comes into view. Example: Home -> Our Philosophy
+// (plays) -> Home (page back at top) -> Our Philosophy (plays again).
+// Scrolling up and down by hand without navigating still does not replay
+// it, so a reader moving between the principles is not distracted. Before
+// this change it played once per page load only.
 //
 // This file is kept to plain ASCII, like src/pages/AIGovernance.tsx: the em
 // dash in principle 01 is written as \u2014 so the file survives any
 // encoding it is saved in.
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useLocation } from "react-router-dom";
 
 // ---------------------------------------------------------------------------
 // APPROVED COPY (directive section 3) - do not edit without authorization.
@@ -396,33 +406,79 @@ const PHILOSOPHY_CSS = `
 
 type MotionState = "static" | "armed" | "play";
 
+// How the replay works (2026-12-06):
+//   - "rearm pending" is set when the page loads and after every navigation
+//     (useLocation's key changes on every Link click and Back / Forward).
+//   - While a re-arm is pending and the graphic is entirely off screen, it
+//     is "armed" (ordered lines, lattice and frame hidden, ready to draw).
+//   - When an armed graphic is at least 35% on screen it plays.
+//   - On page load, a graphic that is already on screen is left finished.
 const useHeroMotion = () => {
   const ref = useRef<HTMLDivElement>(null);
   const [motion, setMotion] = useState<MotionState>("static");
+  const motionRef = useRef<MotionState>("static");
+  const rearmPending = useRef(true);
+  const firstObservation = useRef(true);
+  const location = useLocation();
+  const firstLocation = useRef(true);
 
+  const motionAllowed = () =>
+    typeof window !== "undefined" &&
+    "IntersectionObserver" in window &&
+    !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  const set = (m: MotionState) => {
+    motionRef.current = m;
+    setMotion(m);
+  };
+
+  const fullyOffScreen = (el: HTMLElement) => {
+    const r = el.getBoundingClientRect();
+    return r.bottom <= 0 || r.top >= window.innerHeight;
+  };
+
+  // One observer for the life of the section.
   useEffect(() => {
     const el = ref.current;
-    if (!el || typeof window === "undefined") return;
-    if (!("IntersectionObserver" in window)) return;
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    // Already on screen when the page loads (for example after a refresh
-    // part-way down): show the finished picture, never hide it.
-    const rect = el.getBoundingClientRect();
-    if (rect.top < window.innerHeight && rect.bottom > 0) return;
-
-    setMotion("armed");
+    if (!el || !motionAllowed()) return;
     const observer = new IntersectionObserver(
       (entries) => {
-        if (entries.some((e) => e.isIntersecting)) {
-          setMotion("play");
-          observer.disconnect();
+        const entry = entries[entries.length - 1];
+        const isFirst = firstObservation.current;
+        firstObservation.current = false;
+        if (entry.intersectionRatio === 0 && !entry.isIntersecting) {
+          if (rearmPending.current) {
+            rearmPending.current = false;
+            set("armed");
+          }
+        } else if (entry.intersectionRatio >= 0.35) {
+          if (motionRef.current === "armed") set("play");
+          else if (isFirst) rearmPending.current = false; // on screen at load
+        } else if (isFirst) {
+          rearmPending.current = false; // partly on screen at load
         }
       },
-      { threshold: 0.35 },
+      { threshold: [0, 0.35] },
     );
     observer.observe(el);
     return () => observer.disconnect();
   }, []);
+
+  // After every navigation, ask for a replay the next time it comes into
+  // view. If it is already off screen, arm it straight away.
+  useEffect(() => {
+    if (firstLocation.current) {
+      firstLocation.current = false;
+      return;
+    }
+    const el = ref.current;
+    if (!el || !motionAllowed()) return;
+    rearmPending.current = true;
+    if (fullyOffScreen(el)) {
+      rearmPending.current = false;
+      set("armed");
+    }
+  }, [location.key]);
 
   return { ref, motion };
 };
