@@ -92,6 +92,34 @@ const BRAND_HOVER = "hover:text-[color:hsl(var(--brand-blue))]";
 // and 2026-11-14 notes above for the menu endings only. Still brand blue:
 // ".ai" in the logo, the current-page item and the hover colour.
 
+// 2026-12-06 (Frank, "let's go with your recommendations"): OUR PHILOSOPHY
+// IN THE MENU, AND THE FULL MENU ONLY FROM 1280px.
+//   - New item "Our Philosophy" after "Capabilities", going to /#philosophy,
+//     the homepage section in src/components/PhilosophySection.tsx. Both
+//     items are sections of the homepage, so they sit together.
+//   - The 2026-10-05 Capabilities hash rule below now serves every homepage
+//     section listed in HOMEPAGE_SECTIONS (#capabilities, #philosophy) the
+//     same way: a router Link records a history entry, the page scrolls
+//     smoothly to the section, browser Back returns to the top of the page.
+//     Example: Home -> Our Philosophy (address /#philosophy, page scrolls)
+//     -> Back (address "/", page at top). Capabilities behaves exactly as
+//     before.
+//   - Highlighting: a section item is blue only while the address carries
+//     its hash; Home is blue on "/" only when the address carries no section
+//     hash (see isActive).
+//   - Breakpoint: the row of menu items now shows from 1280px wide (xl)
+//     instead of 768px (md); below 1280px the menu button opens the same
+//     drop-down list phones already use. Measured on 2026-12-06 before this
+//     change: from 768px to about 1150px the existing seven items already
+//     did not fit ("News & Insights" broke over two lines; at 820px Contact
+//     Us and the logo mark were pushed past the edge), and a ninth item made
+//     it worse. At 1280px and wider the row is unchanged apart from the new
+//     item. Only the three md: classes on the row, the menu button and the
+//     drop-down changed to xl:.
+// Homepage sections the menu links to with /#id. To add one, give the
+// section that id on the homepage and add it here and to navItems.
+const HOMEPAGE_SECTIONS = ["#capabilities", "#philosophy"];
+
 const Navigation = () => {
   const location = useLocation();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -99,16 +127,18 @@ const Navigation = () => {
   const firstRunRef = useRef(true);
 
   // 2026-10-05: the Capabilities hash rule (see the header comment).
+  // 2026-12-06: the same rule for every hash in HOMEPAGE_SECTIONS.
   useEffect(() => {
     const isFirstRun = firstRunRef.current;
     firstRunRef.current = false;
     if (location.pathname !== "/") return;
 
     let frame = 0;
-    if (location.hash === "#capabilities") {
+    if (HOMEPAGE_SECTIONS.includes(location.hash)) {
+      const sectionId = location.hash.slice(1);
       frame = window.requestAnimationFrame(() => {
         document
-          .getElementById("capabilities")
+          .getElementById(sectionId)
           ?.scrollIntoView({ behavior: "smooth" });
       });
     } else if (location.hash === "" && !isFirstRun) {
@@ -183,6 +213,7 @@ const Navigation = () => {
   const navItems = [
     { name: "Home", path: "/" },
     { name: "Capabilities", path: "/#capabilities" },
+    { name: "Our Philosophy", path: "/#philosophy" }, // 2026-12-06
     { name: "HatfieldRISQ", path: "/risq" }, // 2026-11-12: was /nexus, which still works
     { name: "HatfieldIQ", path: "/iq" }, // 2026-11-12: was /signal, which still works
     { name: "News & Insights", path: "/insights" },
@@ -192,11 +223,16 @@ const Navigation = () => {
 
   // 2026-10-05: Capabilities is active only at /#capabilities; Home is
   // active on "/" only when the address is not /#capabilities.
+  // 2026-12-06: the same for every homepage section (HOMEPAGE_SECTIONS):
+  // a section item is active only at its own /#id, and Home only on "/"
+  // with no section hash.
   const isActive = (path: string) => {
-    const onCapabilities =
-      location.pathname === "/" && location.hash === "#capabilities";
-    if (path === "/#capabilities") return onCapabilities;
-    if (path === "/") return location.pathname === "/" && !onCapabilities;
+    const onHomeSection =
+      location.pathname === "/" && HOMEPAGE_SECTIONS.includes(location.hash);
+    if (path.startsWith("/#")) {
+      return location.pathname === "/" && location.hash === path.slice(1);
+    }
+    if (path === "/") return location.pathname === "/" && !onHomeSection;
     return location.pathname === path;
   };
 
@@ -249,8 +285,8 @@ const Navigation = () => {
             </div>
           </Link>
 
-          {/* Desktop Navigation */}
-          <div className="hidden md:flex items-center space-x-8">
+          {/* Desktop Navigation (from 1280px, xl: since 2026-12-06) */}
+          <div className="hidden xl:flex items-center space-x-8">
             {navItems.map((item) => (
               <Link
                 key={item.path}
@@ -291,7 +327,7 @@ const Navigation = () => {
 
           {/* Mobile Menu Button */}
           <button
-            className={`md:hidden transition-colors duration-300 ${
+            className={`xl:hidden transition-colors duration-300 ${
               isDarkText
                 ? "text-[hsl(215,45%,15%)]"
                 : "text-foreground"
@@ -303,9 +339,9 @@ const Navigation = () => {
           </button>
         </div>
 
-        {/* Mobile Navigation */}
+        {/* Mobile Navigation (below 1280px since 2026-12-06) */}
         {mobileMenuOpen && (
-          <div className="md:hidden py-4 space-y-2">
+          <div className="xl:hidden py-4 space-y-2">
             {navItems.map((item) => (
               <Link
                 key={item.path}
