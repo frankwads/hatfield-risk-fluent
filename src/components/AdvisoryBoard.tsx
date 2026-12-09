@@ -58,6 +58,20 @@ const members: BoardMember[] = [
     fullBio: "Rene Mandeville is a Strategic Advisor to Hatfield.ai and currently serves as Partner and Chief Marketing Officer at iVoice Communications. He is an enterprise operations and risk transformation executive with more than 20 years of experience across global financial institutions.\n\nHe previously served as Managing Director at Sumitomo Mitsui Banking Corporation, where he led large-scale programs across third-party risk management, operational resilience, and corporate services infrastructure throughout the Americas.\n\nRene completed the Artificial Intelligence: Implications for Business Strategy program at MIT Sloan School of Management. His current focus centers on leveraging AI to improve operational resilience, risk governance, and enterprise performance.",
     expertise: ["Third-Party Risk Management", "Operational Resilience", "Risk Governance", "Regulatory Compliance", "AI Strategy"],
   },
+  // 2026-12-08 (Frank): Daniel J. Maloney added to the Advisory Board. Full bio is Frank's text
+  // verbatim; title, short bio and expertise are condensed from it (no current employer was given,
+  // so the title follows Kevin Kobs's role-description style). Slug follows the full display name,
+  // as for "albert-j-mellina": /about#daniel-j-maloney opens this card - the email signature's
+  // bio_url for dan.maloney@hatfield.ai should use that anchor. Headshot: public/advisors/Daniel_elite.jpg.
+  {
+    name: "Daniel J. Maloney",
+    slug: "daniel-j-maloney",
+    title: "Third-Party Risk Management Executive",
+    headshot: "/advisors/Daniel_elite.jpg",
+    shortBio: "15+ years in Third-Party Risk Management and Vendor Management. Former North American TPRM Practice Lead at Accenture, with prior roles at EY and PwC.",
+    fullBio: "Daniel J. Maloney is a Strategic Advisor to Hatfield.ai, bringing more than 15 years of experience in Third-Party Risk Management (TPRM) and Vendor Management across the financial services, healthcare, life sciences, media and telecommunications, and technology sectors.\n\nThroughout his career, Daniel has held positions at EY, PwC and Accenture, where he served as the North American Third-Party Risk Management Practice Lead.\n\nDaniel has advised some of the world's largest Fortune 500 companies on the design, implementation and transformation of their third-party risk management programs. His expertise spans enterprise risk management frameworks, technology-enabled workflows, data and analytics solutions, and the delivery of managed services across multiple risk domains.\n\nHe brings to Hatfield.ai a wealth of industry knowledge, strategic insight and practical experience in helping global organizations strengthen their third-party risk management capabilities, enhance operational efficiency and navigate increasingly complex risk and regulatory environments.",
+    expertise: ["Third-Party Risk Management", "Vendor Management", "Enterprise Risk Frameworks", "Technology-Enabled Workflows", "Data & Analytics", "Managed Services"],
+  },
 ];
 
 export default function AdvisoryBoard() {
